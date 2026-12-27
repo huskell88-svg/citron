@@ -6,7 +6,8 @@
     "start": "node server.js",
     "test": "node test.js",
     "test:network": "node network.cjs",
-    "test:browser": "node browser.cjs"
+    "test:browser": "node browser.cjs",
+    "test:recovery": "node recovery.cjs"
   },
   "engines": {
     "node": ">=22"

@@ -39,17 +39,19 @@ const server = http.createServer((req, res) => {
   }
   const url = req.url.split("?")[0];
   if (
-    /^\/assets\/(citron\.svg|citron-(32|180|192|512)\.png|manifest\.webmanifest)$/.test(
+    /^\/assets\/(victory\.wav|citron\.svg|citron-(32|180|192|512)\.png|manifest\.webmanifest)$/.test(
       url,
     )
   ) {
     const file = path.join(__dirname, "public", url);
     res.writeHead(200, {
-      "Content-Type": url.endsWith(".png")
-        ? "image/png"
-        : url.endsWith(".svg")
-          ? "image/svg+xml"
-          : "application/manifest+json",
+      "Content-Type": url.endsWith(".wav")
+        ? "audio/wav"
+        : url.endsWith(".png")
+          ? "image/png"
+          : url.endsWith(".svg")
+            ? "image/svg+xml"
+            : "application/manifest+json",
     });
     return res.end(fs.readFileSync(file));
   }
@@ -260,7 +262,7 @@ wss.on("connection", (ws) => {
         i = ws.slot;
       if (r.seats[i]?.ws !== ws) return;
       r.touched = Date.now();
-      if (m.type === "ping") return send(ws, { type: "pong" });
+      if (m.type === "ping") return send(ws, { type: "pong", rev: r.rev });
       if (m.type === "action") {
         if (!r.game) return err(ws, "Игра не началась");
         const p = r.seats[i];

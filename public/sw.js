@@ -1,4 +1,4 @@
-const cacheName = "citron-v6";
+const cacheName = "citron-v7";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
@@ -12,6 +12,7 @@ self.addEventListener("install", (e) =>
           "/assets/citron-512.png",
           "/assets/citron-32.png",
           "/assets/citron.svg",
+          "/assets/victory.wav",
         ]),
       )
       .then(() => self.skipWaiting()),
