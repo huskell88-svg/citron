@@ -110,7 +110,11 @@ function broadcast(r, event) {
 }
 function lobby(r) {
   const seats = r.seats.flatMap((p, i) => (p ? [i] : []));
-  r.seats.forEach((p) => send(p?.ws, { type: "lobby", seats }));
+  const names = seats.map((i) => ({
+    i,
+    name: r.seats[i].name || "Игрок " + (i + 1),
+  }));
+  r.seats.forEach((p) => send(p?.ws, { type: "lobby", seats, names }));
   if (seats.length === r.humans && !r.game) {
     r.game = engine(
       r.capacity,
