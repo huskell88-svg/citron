@@ -24,3 +24,39 @@ for (let n = 2; n <= 5; n++)
     assert.notEqual(g.won, null, "game did not finish");
   }
 console.log("120 complete simulated games passed (2–5 players)");
+for (const zone of ["hand", "open"]) {
+  for (const [rank, n, top, allowed, burn] of [
+    [14, 4, 13, true, false],
+    [8, 3, 6, true, false],
+    [8, 3, 7, false, false],
+    [7, 2, 7, true, false],
+    [5, 2, 7, true, false],
+    [10, 4, 8, true, true],
+  ]) {
+    const g = engine(3, 3),
+      p = g.state.players[0];
+    p.hand = [];
+    p[zone] = Array.from({ length: n }, (_, s) => ({ v: rank, s }));
+    g.state.pile = [{ v: top, s: 0 }];
+    g.state.deck = [];
+    const move = (k) =>
+      g.move(0, {
+        kind: "play",
+        z: zone,
+        idxs: Array.from({ length: k }, (_, i) => i),
+      });
+    const before = JSON.stringify(g.state);
+    for (let k = 1; k < n; k++) {
+      assert(!move(k).ok);
+      assert.equal(JSON.stringify(g.state), before);
+    }
+    const result = move(n);
+    assert.equal(result.ok, allowed);
+    if (allowed) {
+      assert.equal(!!result.event.burn, burn);
+      assert.equal(g.state.pile.length, burn ? 0 : n + 1);
+      assert.equal(g.state.turn, 1);
+    }
+  }
+}
+console.log("12 rank-group regression cases passed");

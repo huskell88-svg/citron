@@ -97,6 +97,11 @@ function engine(players, humans, names = []) {
       )
         return reject("Некорректные карты");
       cards = ids.map((i) => me[zone][i]);
+      if (
+        !blind &&
+        cards.length !== me[zone].filter((c) => c.v === cards[0].v).length
+      )
+        return reject("Сыграйте все карты одного достоинства вместе");
       if (!blind && !canGroup(cards))
         return reject("Так нельзя! Нужна карта повыше.");
       G.msg = "";
@@ -122,8 +127,7 @@ function engine(players, humans, names = []) {
         const extra = getsExtraBurnTurn(cards, !G.pile.length);
         G.pile.push(...cards);
         refill(me);
-        const chmyr = isChmyr(cards),
-          burn = chmyr || cards[0].j || cards[0].v === 10;
+        const burn = cards[0].j || cards[0].v === 10;
         if (burn) {
           event.burn = true;
           event.burnPile = G.pile.slice(-6).map((c) => ({ ...c }));
@@ -131,7 +135,7 @@ function engine(players, humans, names = []) {
           event.extraTurn = extra;
           if (!extra) G.turn = nextActive(player);
           G.msg =
-            (chmyr ? "Чмырь!" : "Стопка бита!") +
+            "Стопка бита!" +
             (extra ? " Ходи ещё раз." : " Ход переходит следующему.");
         } else {
           G.turn = nextActive(player);
@@ -166,7 +170,7 @@ function engine(players, humans, names = []) {
         cards = idxs.map((i) => me[zone][i]);
       if (!canGroup(cards)) continue;
       const c = cards[0],
-        burn = isChmyr(cards) || c.j || c.v === 10,
+        burn = c.j || c.v === 10,
         finishes =
           idxs.length === me[zone].length &&
           ((zone === "open" && !me.closed.length) ||
@@ -178,7 +182,7 @@ function engine(players, humans, names = []) {
       if (c.v === 2) score += 9;
       if (c.j) score += 6;
       if (burn) score -= G.pile.length >= 5 ? 12 : 2;
-      if (isChmyr(cards)) score -= 35;
+
       if (finishes) score -= 90;
       candidates.push({ action: { kind: "play", z: zone, idxs }, score });
     }

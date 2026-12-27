@@ -941,17 +941,16 @@ async function fly(el,target,o={}){
   const duration=o.bot?(fxMode==='balanced'?610:740):(fxMode==='balanced'?270:380);const frames=[{transform:'perspective(800px) translate3d(0,0,0) scale(1)'},...(o.bot?[{transform:`perspective(800px) translate3d(${dx*.09}px,${dy*.06-16}px,24px) rotateZ(-5deg) scale(1.09)`,offset:.24}]:[]),{transform:`perspective(800px) translate3d(${dx*.48}px,${dy*.48-24}px,55px) rotateX(-20deg) rotateY(18deg) rotateZ(${(o.rot||0)*.5}deg) scale(1.12)`,offset:.52},{transform:`perspective(800px) translate3d(${dx}px,${dy}px,0) scale(${o.scale||1.02}) rotateZ(${o.rot||0}deg)`}];const flight=cl.animate(frames,{duration,delay:o.delay||0,easing:o.bot?'cubic-bezier(.33,.1,.25,1)':'cubic-bezier(.2,.8,.25,1)',fill:'forwards'});
   try{await awaitAnimation(flight,duration+180+(o.delay||0))}finally{flight.cancel();cl.remove()}
 }
+function rankIndices(arr,i){return arr.flatMap((c,k)=>c.v===arr[i].v?[k]:[])}
 function tap(z,i){
   if(!canAct())return;const arr=G.players[viewPlayer()][z];
-  if(G.sel.includes(i)){
-    const same=arr.map((c,k)=>c.v===arr[i].v?k:-1).filter(k=>k>=0);
-    G.sel=G.sel.length<same.length?same:[];
-  }else if(G.sel.length&&arr[G.sel[0]].v===arr[i].v)G.sel.push(i);
-  else G.sel=[i];
+  G.sel=G.sel.includes(i)?[]:rankIndices(arr,i);
   render();
 }
 function playBtn(){if(canAct()&&G.sel.length)throwCards(zn(G.players[viewPlayer()]),[...G.sel])}
 async function throwCards(z,idxs){
+  if(!canAct())return;
+  idxs=rankIndices(G.players[viewPlayer()][z],idxs[0]);
   if(net.active){if(canAct())submitNetAction({kind:'play',z,idxs});return}
   if(!canAct())return;busy=true;
   const me=G.players[G.turn],cards=idxs.map(i=>me[z][i]);
@@ -976,10 +975,10 @@ async function afterPlay(pl){
   const me=G.players[G.turn];
   refill(me);
   const actor=G.turn,won=recordFinish(actor);
-  const l=pl[0],chmyr=isChmyr(pl),extra=getsExtraBurnTurn(pl,G.pile.length===pl.length);
-  if(chmyr||l.j||l.v===10){
-    render();showToast(chmyr?'ЧМЫРЬ! Стопка бита.':'🔥 Стопка бита!');await burnSequence();
-    G.pile=[];G.msg=(chmyr?'Чмырь!':'Стопка бита!')+(extra?' Ходи ещё раз.':' Ход переходит следующему.');
+  const l=pl[0],extra=getsExtraBurnTurn(pl,G.pile.length===pl.length);
+  if(l.j||l.v===10){
+    render();showToast('🔥 Стопка бита!');await burnSequence();
+    G.pile=[];G.msg='Стопка бита!'+(extra?' Ходи ещё раз.':' Ход переходит следующему.');
     if(won){G.msg=playerTitle(actor)+' · '+finished().length+' место!';if(gameOver()){render();end();return}next();return}if(!extra){next();return}busy=false;resetTurnClock();render();return;
   }
   if(won){if(gameOver()){render();await fxSleep(80);end();return}next();return}
@@ -1068,7 +1067,7 @@ meEl.addEventListener('pointerdown',e=>{
   const c=e.target.closest('.card[data-i]:not(.lock)');if(!c)return;
   const z=c.dataset.z,i=+c.dataset.i;let els=[c];
   if(z!==zn(G.players[viewPlayer()]))return;
-  if(z!=='closed'&&G.sel.includes(i))els=G.sel.map(j=>meEl.querySelector(`.card[data-z="${z}"][data-i="${j}"]`)).filter(el=>el&&!el.classList.contains('offpage'));
+  if(z!=='closed')els=rankIndices(G.players[viewPlayer()][z],i).map(j=>meEl.querySelector(`.card[data-z="${z}"][data-i="${j}"]`)).filter(el=>el&&!el.classList.contains('offpage'));
   drag={z,i,els,x:e.clientX,y:e.clientY,dx:0,dy:0,tx:0,ty:0,rx:0,ry:0,moved:false,pid:e.pointerId,lifted:false,browse:false};
   const d=drag;d.timer=setTimeout(()=>{if(drag===d)lift(d)},120);
   unlockAudio();try{c.setPointerCapture(e.pointerId)}catch(_){}
@@ -1216,9 +1215,9 @@ function chooseBotAction(player){
  const candidates=[];
  for(const ids of ranks.values()){
   const idxs=ids.slice(0,4),cards=idxs.map(i=>me[zone][i]);if(!canGroup(cards))continue;
-  const c=cards[0],burn=isChmyr(cards)||c.j||c.v===10,finishes=idxs.length===me[zone].length&&((zone==='open'&&!me.closed.length)||(zone==='hand'&&!me.open.length&&!me.closed.length&&!G.deck.length));
+  const c=cards[0],burn=c.j||c.v===10,finishes=idxs.length===me[zone].length&&((zone==='open'&&!me.closed.length)||(zone==='hand'&&!me.open.length&&!me.closed.length&&!G.deck.length));
   let score=c.v-idxs.length*2.7;
-  if(c.v===2)score+=9;if(c.j)score+=6;if(burn)score-=G.pile.length>=5?12:2;if(isChmyr(cards))score-=35;if(finishes)score-=90;
+  if(c.v===2)score+=9;if(c.j)score+=6;if(burn)score-=G.pile.length>=5?12:2;if(finishes)score-=90;
   candidates.push({action:{kind:'play',z:zone,idxs},score})
  }
  candidates.sort((a,b)=>a.score-b.score);if(!candidates.length)return {kind:'take'};const best=candidates[0];if(best.score<-20||candidates.length===1)return best.action;const varied=G.deck.length?0.12:0.35;return Math.random()<varied?candidates[Math.floor(Math.random()*candidates.length)].action:best.action;
@@ -1284,9 +1283,9 @@ function reduceOnline(player,a){const reject=message=>({ok:false,message});if(!a
   if(a.kind==='timeout'){G.turn=nextActive(player);G.msg=playerTitle(player)+' · время вышло, ход пропущен.'}
   else if(a.kind==='take'){if(!G.pile.length)return reject('Стопка пуста');if(!canTakePile(me))return reject('Есть чем ответить — сыграй карту!');event.count=G.pile.length;G.pile.forEach(c=>c.nw=1);me.hand.push(...G.pile);me.hand.sort((a,b)=>a.v-b.v);G.pile=[];G.turn=nextActive(player);G.msg=playerTitle(player)+' взял стопку.'}
   else if(a.kind==='play'||a.kind==='blind'){
-    const blind=a.kind==='blind',ids=blind?[a.i]:a.idxs;if(blind?zone!=='closed':a.z!==zone||zone==='closed')return reject('Нельзя играть из этой стопки');if(!Array.isArray(ids)||ids.length===0||ids.length>4||new Set(ids).size!==ids.length||ids.some(i=>!Number.isInteger(i)||i<0||i>=me[zone].length))return reject('Некорректные карты');cards=ids.map(i=>me[zone][i]);if(!blind&&!canGroup(cards))return reject('Так нельзя! Нужна карта повыше.');event.ids=ids;event.zone=zone;event.cards=cards.map(c=>({...c}));me.hand.forEach(c=>delete c.nw);me[zone]=me[zone].filter((_,i)=>!ids.includes(i));
+    const blind=a.kind==='blind',ids=blind?[a.i]:a.idxs;if(blind?zone!=='closed':a.z!==zone||zone==='closed')return reject('Нельзя играть из этой стопки');if(!Array.isArray(ids)||ids.length===0||ids.length>4||new Set(ids).size!==ids.length||ids.some(i=>!Number.isInteger(i)||i<0||i>=me[zone].length))return reject('Некорректные карты');cards=ids.map(i=>me[zone][i]);if(!blind&&ids.length!==rankIndices(me[zone],ids[0]).length)return reject('Сыграйте все карты одного достоинства вместе');if(!blind&&!canGroup(cards))return reject('Так нельзя! Нужна карта повыше.');event.ids=ids;event.zone=zone;event.cards=cards.map(c=>({...c}));me.hand.forEach(c=>delete c.nw);me[zone]=me[zone].filter((_,i)=>!ids.includes(i));
     if(blind&&!canPlay(cards[0])){event.kind='take';event.count=G.pile.length+1;G.pile.forEach(c=>c.nw=1);cards[0].nw=1;me.hand.push(cards[0],...G.pile);me.hand.sort((a,b)=>a.v-b.v);G.pile=[];G.turn=nextActive(player);G.msg='Карта вслепую не подошла. '+playerTitle(player)+' берёт стопку.'}
-    else{cards.forEach(c=>c.rot=Math.random()*32-16);event.cards=cards.map(c=>({...c}));const extra=getsExtraBurnTurn(cards,!G.pile.length);G.pile.push(...cards);refill(me);const chmyr=isChmyr(cards),burn=chmyr||cards[0].j||cards[0].v===10;if(burn){event.burn=true;event.burnPile=G.pile.slice(-6).map(c=>({...c}));G.pile=[];event.extraTurn=extra;if(!extra)G.turn=nextActive(player);G.msg=(chmyr?'Чмырь!':'Стопка бита!')+(extra?' Ходи ещё раз.':' Ход переходит следующему.')}else{G.turn=nextActive(player);if(cards[0].v===2)G.msg='Двойка! Можно класть любую карту.'}if(recordFinish(player)){event.place=finished().length;G.turn=nextActive(player);if(gameOver())net.won=finished()[0]}}
+    else{cards.forEach(c=>c.rot=Math.random()*32-16);event.cards=cards.map(c=>({...c}));const extra=getsExtraBurnTurn(cards,!G.pile.length);G.pile.push(...cards);refill(me);const burn=cards[0].j||cards[0].v===10;if(burn){event.burn=true;event.burnPile=G.pile.slice(-6).map(c=>({...c}));G.pile=[];event.extraTurn=extra;if(!extra)G.turn=nextActive(player);G.msg='Стопка бита!'+(extra?' Ходи ещё раз.':' Ход переходит следующему.')}else{G.turn=nextActive(player);if(cards[0].v===2)G.msg='Двойка! Можно класть любую карту.'}if(recordFinish(player)){event.place=finished().length;G.turn=nextActive(player);if(gameOver())net.won=finished()[0]}}
   }else return reject('Неизвестный ход');G.sel=[];return {ok:true,event}}
 async function presentNet(state,event,epoch){busy=true;const actor=event.actor,local=actor===net.player;try{if(!effects())return;if(event.kind==='play'||event.kind==='blind'){sfx('throw');const els=local?(event.ids||[]).map(i=>document.querySelector(`#me .card[data-z="${event.zone}"][data-i="${i}"]`)):[];if(local)await Promise.all(els.map((el,k)=>fly(el,$('pile'),{rot:event.cards[k]?.rot||0,delay:k*35})));else{const origin=$('seat-'+actor)||$('top'),r=origin.getBoundingClientRect();const temps=event.cards.map((c,k)=>{const box=document.createElement('div');box.innerHTML=face(c);const el=box.firstChild;Object.assign(el.style,{position:'fixed',left:r.left+r.width/2-24+k*5+'px',top:r.top+r.height/2-32+'px',zIndex:'59'});el.style.setProperty('--cw','48px');document.body.appendChild(el);return el});await Promise.all(temps.map((el,k)=>fly(el,$('pile'),{rot:event.cards[k].rot||0,delay:k*(state.players[actor]?.bot?95:35),bot:!!state.players[actor]?.bot}).finally(()=>el.remove())))}if(event.burn){$('pile').innerHTML=event.burnPile.map((c,k,arr)=>face(c,{style:`transform:translate3d(${(k-(arr.length-1)/2)*4.5}px,0,${2+k*1.25}px) rotateZ(${c.rot||0}deg)`})).join('');await burnSequence()}}else if(event.kind==='take'){sfx('grab');if(local)setFocus(true);await animateTake(event.count||0,local?$('me'):($('seat-'+actor)||$('top')),!!state.players[actor]?.bot)}}
   catch(e){console.warn('Animation skipped',e);document.querySelectorAll('.flight-card,.take-flight').forEach(el=>el.remove())}
