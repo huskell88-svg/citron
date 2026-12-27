@@ -715,7 +715,7 @@ html[data-theme=light] body #top.online .seat.on-turn .tag,html[data-theme=light
 #pile .ws-arriving{visibility:hidden!important}
 #pile .ws-burn{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:12;isolation:isolate}
 #pile .ws-burn .card{position:absolute;grid-area:1/1}
-.ws-burn strong{position:absolute;z-index:15;top:8%;color:white;font-weight:850;font-size:19px;text-shadow:0 1px 5px #7f3600,0 0 8px #f88422;animation:burnWord var(--burn-duration) ease-out both}
+.ws-burn strong,.burn-word{position:absolute;z-index:15;top:8%;color:white;font-weight:850;font-size:19px;text-shadow:0 1px 5px #7f3600,0 0 8px #f88422;animation:burnWord var(--burn-duration) ease-out both}
 #top.online{--speech-h:34px}
 #top.online .seat .speech{font-size:clamp(10px,2.7vw,12px);line-height:1.12;padding:3px 4px;box-sizing:border-box;overflow-wrap:normal;word-break:normal;letter-spacing:0;border-radius:9px}
 #top.online[data-count="4"] .seat .speech{font-size:clamp(9px,2.75vw,11px);padding-inline:2px}
@@ -725,6 +725,7 @@ html[data-theme=light] body #top.online .seat.on-turn .tag,html[data-theme=light
 #top.online[data-count="4"] .seat .tag{font-size:clamp(9px,2.65vw,11px)}
 #me .online.self-label .speech{padding:3px 4px;font-size:clamp(10px,2.7vw,12px)}
 @media(max-width:365px){#top.online[data-count="4"] .seat .tag::before{display:block;line-height:11px;font-size:10px}#me .online.self-label .self-name{font-size:11px}}
+.burn-word{position:fixed;z-index:89;pointer-events:none;white-space:nowrap}
 @keyframes burnWord{0%{opacity:0;transform:translateY(12px)}30%,70%{opacity:1}100%{opacity:0;transform:translateY(-15px)}}
 </style><style>html body #me .self-label.online,html body #top.online .seat.on-turn,html body #me .online.on-turn .self-name,
 html[data-theme=light] body #top.online .seat.on-turn,html[data-theme=light] body #me .online.on-turn .self-name{
@@ -1099,7 +1100,7 @@ async function throwCards(z,idxs){
   G.pile.push(...cards);G.sel=[];G.msg='';
   await afterPlay(cards);
 }
-async function burnSequence(){if(!effects())return;const pile=$('pile');pile.classList.remove('burn');pile.classList.add('burn');sfx('burn');await sleep(fxMode==='balanced'?550:690)}
+async function burnSequence(){if(!effects())return;const pile=$('pile');pile.classList.remove('burn');pile.classList.add('burn');showBurnWord();sfx('burn');await sleep(fxMode==='balanced'?550:690)}
 async function afterPlay(pl){
   const me=G.players[G.turn];
   refill(me);
@@ -1553,12 +1554,29 @@ function clearWsFx(){
   document.querySelectorAll('.ws-burn,.flight-card,.take-flight').forEach(el=>el.remove());
   document.querySelectorAll('.ws-arriving').forEach(el=>el.classList.remove('ws-arriving'));
 }
+function showBurnWord(layer){
+ if(!effects())return;
+ const badge=document.createElement('strong');
+ badge.textContent='Бито!';badge.setAttribute('aria-hidden','true');
+ if(layer&&!document.documentElement.classList.contains('pwa-standalone')){
+   layer.append(badge);return
+ }
+ // Keep the text outside the 3D pile and its clipping ancestors on iOS.
+ document.querySelector('.burn-word')?.remove();
+ const r=$('pile').getBoundingClientRect();
+ badge.className='burn-word';
+ badge.style.top=Math.max(16,r.top+r.height*.08)+'px';
+ document.body.append(badge);
+ badge.style.left=(r.left+(r.width-badge.offsetWidth)/2)+'px';
+ badge.addEventListener('animationend',()=>badge.remove(),{once:true});
+ setTimeout(()=>badge.remove(),5000)
+}
 function wsBurn(cards){
   const layer=document.createElement('div');
   layer.className='ws-burn burn';layer.setAttribute('aria-hidden','true');
   layer.innerHTML=cards.map((c,k)=>face(c,{style:'transform:translateX('+((k-(cards.length-1)/2)*4.5)+'px) rotateZ('+(c.rot||0)+'deg)'})).join('');
   $('pile').append(layer);
-  const badge=document.createElement('strong');badge.textContent='Бито!';layer.append(badge);
+  showBurnWord(layer);
   setTimeout(()=>layer.remove(),fxMode==='balanced'?560:720);
   sfx('burn');
 }

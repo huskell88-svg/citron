@@ -1,4 +1,4 @@
-const cacheName = "citron-v14";
+const cacheName = "citron-v15";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
