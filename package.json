@@ -1,0 +1,17 @@
+{
+  "name": "citron-online",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js",
+    "test:network": "node network.cjs",
+    "test:browser": "node browser.cjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  }
+}
