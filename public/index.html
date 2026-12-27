@@ -1477,7 +1477,7 @@ window.addEventListener('online',()=>{if(net.transport!=='ws'&&net.role==='guest
 /* Authoritative WebSocket transport */
 let watchdog,ws=null,wsRetry=null,wsPending=null,wsRequest=null,wsSession=null;const WS_KEY='citron.ws.v1';
 function wsSend(m){if(ws?.readyState!==1)return false;try{ws.send(JSON.stringify(m));return true}catch{return false}}
-function wsStop(){stopCelebration();clearWsFx();stopProbe();wsExpiredAt=0;clearTimeout(wsRetry);wsRetry=null;wsPending=null;wsRequest=null;wsSession=null;recoveryUI(false);try{sessionStorage.removeItem(WS_KEY)}catch(_){}const old=ws;ws=null;if(old){try{old.send(JSON.stringify({type:'leave'}));old.close()}catch(_){}}}
+function wsStop(){savePending(null);stopCelebration();clearWsFx();stopProbe();wsExpiredAt=0;clearTimeout(wsRetry);wsRetry=null;wsPending=null;wsRequest=null;wsSession=null;recoveryUI(false);try{sessionStorage.removeItem(WS_KEY)}catch(_){}const old=ws;ws=null;if(old){try{old.send(JSON.stringify({type:'leave'}));old.close()}catch(_){}}}
 const originalClose=closeTransport;closeTransport=function(){wsStop();originalClose()};
 /* A socket snapshot is authoritative. Only decorations may outlive this frame. */
 const seatIcons=['🍋','🍒','🥝','🍊','🍇'];
@@ -1548,37 +1548,68 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&net.transp
 function wsConnect(){clearTimeout(wsRetry);if(net.transport!=='ws')return;
 stopProbe();wsExpiredAt=0;
 if(wsSession&&net.active){net.linkDown=true;net.awaiting=false;recoveryUI(true);clearExpiredDrag();clearWsFx();hideActionButtons()}
-const epoch=net.epoch;const old=ws;ws=null;if(old)old.close();const sock=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');ws=sock;wsPending=null;armWatchdog();sock.onopen=()=>{if(ws!==sock||epoch!==net.epoch)return;wsSend(wsSession?{type:'resume',...wsSession}:wsRequest)};sock.onmessage=e=>{if(ws!==sock||epoch!==net.epoch)return;let m;try{m=JSON.parse(e.data)}catch(_){return}
+const epoch=net.epoch;const old=ws;ws=null;if(old)old.close();const sock=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws');ws=sock;wsResuming=true;armWatchdog();sock.onopen=()=>{if(ws!==sock||epoch!==net.epoch)return;wsSend(wsSession?{type:'resume',...wsSession}:wsRequest)};sock.onmessage=e=>{if(ws!==sock||epoch!==net.epoch)return;let m;try{m=JSON.parse(e.data)}catch(_){return}
 if(m.type==='pong'){
  wsProbe=0;
  if(net.linkDown||m.rev!=null&&net.active&&m.rev!==net.rev){wsResume();return}
  if(!net.awaiting&&!net.linkDown&&!wsExpiredAt){clearTimeout(watchdog);watchdog=null;recoveryUI(false)}
  return
-}if(m.type==='error'){stopProbe();recoveryUI(false);if(!wsSession||m.message==='Сессия истекла'){connectionLost(m.message);return}showToast(m.message);net.awaiting=false;wsPending=null;render();return}if(m.type==='session'){wsSession={room:m.room,token:m.token};try{sessionStorage.setItem(WS_KEY,JSON.stringify(wsSession))}catch(_){}net.player=m.slot;net.role=m.slot===0?'host':'guest';net.capacity=m.capacity;net.humans=m.humans;net.roomWords=m.room;return}if(m.type==='lobby'){stopProbe();net.linkDown=false;recoveryUI(false);$('net-panel').classList.add('open');lobbyView(m.seats);if(m.names?.length)$('net-status').textContent+=' · '+m.names.map(({i,name})=>seatIcons[i]+' '+name).join(' · ');return}if(m.type==='emote'){showEmote(m.id,m.actor);return}if(m.type!=='state'||m.rev<net.rev)return;const changed=!net.active||m.rev>net.rev;
+}if(m.type==='error'){stopProbe();recoveryUI(false);if(!wsSession||m.message==='Сессия истекла'){connectionLost(m.message);return}showToast(m.message);net.awaiting=false;savePending(null);render();return}if(m.type==='session'){wsSession={room:m.room,token:m.token};try{sessionStorage.setItem(WS_KEY,JSON.stringify(wsSession))}catch(_){}net.player=m.slot;net.role=m.slot===0?'host':'guest';net.capacity=m.capacity;net.humans=m.humans;net.roomWords=m.room;return}if(m.type==='lobby'){stopProbe();net.linkDown=false;recoveryUI(false);$('net-panel').classList.add('open');lobbyView(m.seats);if(m.names?.length)$('net-status').textContent+=' · '+m.names.map(({i,name})=>seatIcons[i]+' '+name).join(' · ');return}if(m.type==='emote'){showEmote(m.id,m.actor);return}if(m.type!=='state'||m.rev<net.rev)return;const changed=!net.active||m.rev>net.rev;
 const firstWin=net.active&&changed&&m.event?.place===1&&m.event.actor===net.player;
-if(changed||!wsPending||m.ack===wsPending){stopProbe();recoveryUI(false)}
+// Only retry the same action on the exact server turn that created it.
+if(wsPending&&(m.ack===wsPending.id||m.rev!==wsPending.rev||m.state.turn!==net.player||m.won!==null||m.state.turnRemaining<=0))savePending(null);
+const resend=wsResuming&&wsPending;
+wsResuming=false;
+if(!wsPending||resend){stopProbe();recoveryUI(false)}
 wsExpiredAt=0;
 if(m.event?.kind==='start')stopCelebration();
 const motion=changed&&net.active&&m.rev===net.rev+1&&m.event?.kind!=='sync';
 let origins=[];
 if(changed){if(m.event?.kind==='start'){clearTimeout(toastTimer);$('toast').classList.remove('show');speech.clear()}clearWsFx();if(motion)try{origins=wsOrigins(m.event)}catch(e){console.warn('Skipped motion origin',e)}}
-net.rev=m.rev;net.won=m.won;net.active=net.connected=true;net.linkDown=false;if(changed||m.ack===wsPending||!wsPending){net.awaiting=false;wsPending=null}busy=false;const selection=!changed&&G?G.sel:[];G=m.state;G.sel=selection;G.deadline=m.deadline?Date.now()+G.turnRemaining:0;net.offline=new Set(m.offline||[]);if(drag){snap(drag);drag=null}setFocus(false);document.body.classList.remove('holding');$('net-btn').classList.add('connected');$('net-btn').textContent='Сеть · Игрок '+(net.player+1);$('ov').classList.remove('show');render();updateTurnClock();closeNet();if(net.won!==null)onlineEnd();
-if(firstWin)celebrate();
+net.rev=m.rev;net.won=m.won;net.active=net.connected=true;net.linkDown=false;net.awaiting=!!wsPending;busy=false;const selection=!changed&&G?G.sel:[];G=m.state;G.sel=selection;G.deadline=m.deadline?Date.now()+G.turnRemaining:0;net.offline=new Set(m.offline||[]);if(drag){snap(drag);drag=null}setFocus(false);document.body.classList.remove('holding');$('net-btn').classList.add('connected');$('net-btn').textContent='Сеть · Игрок '+(net.player+1);$('ov').classList.remove('show');render();updateTurnClock();closeNet();if(net.won!==null)onlineEnd();
+if(resend)sendPending();if(firstWin)celebrate();
 if(motion)wsMotion(m.event,origins).catch(e=>console.warn('Animation skipped',e));
 if(m.message)showToast(m.message)};sock.onclose=e=>{if(ws!==sock||epoch!==net.epoch)return;stopProbe();recoveryUI(true);clearExpiredDrag();if(e.code===4001)return connectionLost('Сессия открыта в другой вкладке');net.linkDown=true;net.awaiting=false;busy=false;if(net.active){render();showToast('Переподключение…')}wsRetry=setTimeout(wsConnect,1000+Math.random()*500)};sock.onerror=()=>sock.close()}
 lanHost=function(){if(net.role)return;const capacity=Math.max(2,Math.min(5,Number($('party-size').value)||2)),humans=botsEnabled?Math.min(capacity,Math.max(2,Number($('human-count').value)||2)):capacity;setupRole('host');net.transport='ws';writePref('cards.partySize',String(capacity));net.capacity=capacity;net.humans=humans;wsRequest={type:'create',capacity,humans,name:savedNick(0)};netView('Создаём игру','Подключение к серверу…',{leave:true});wsConnect()};
 lanGuest=function(){if(net.role)return;const room=$('room-name').value.trim();if(!room)return nstatus('Введи два слова комнаты');$('room-name').blur();setupRole('guest');net.transport='ws';wsRequest={type:'join',room,name:savedNick(0)};netView('Подключение','Ищем комнату…',{leave:true});wsConnect()};
-const originalSubmit=submitNetAction;submitNetAction=function(action){if(net.transport!=='ws')return originalSubmit(action);if(!canAct())return;net.awaiting=true;wsSentAt=Date.now();setFocus(false);document.body.classList.remove('holding');document.querySelectorAll('.lifted').forEach(el=>{el.classList.remove('lifted');el.style.removeProperty('--dx');el.style.removeProperty('--dy')});hideActionButtons();if(!wsSend({type:'action',id:(wsPending=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')),rev:net.rev,action})){net.awaiting=false;net.linkDown=true;wsPending=null;wsConnect();return}const pending=wsPending;
-wsTimer=setTimeout(()=>{
- if(!pending||wsPending!==pending||!net.awaiting)return;
- recoveryUI(true);wsResume();
- wsTimer=setTimeout(()=>{if(net.awaiting&&pending===wsPending)wsConnect()},5500)
-},2500)};
+const originalSubmit=submitNetAction;submitNetAction=function(action){if(net.transport!=='ws')return originalSubmit(action);if(!canAct())return;net.awaiting=true;wsSentAt=Date.now();setFocus(false);document.body.classList.remove('holding');document.querySelectorAll('.lifted').forEach(el=>{el.classList.remove('lifted');el.style.removeProperty('--dx');el.style.removeProperty('--dy')});hideActionButtons();
+savePending({type:'action',id:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),rev:net.rev,action});
+sendPending()
+};
+let wsResuming=false;
+function savePending(move){
+ wsPending=move;
+ try{
+  if(move)sessionStorage.setItem(WS_KEY+'.move',JSON.stringify({token:wsSession.token,move}));
+  else sessionStorage.removeItem(WS_KEY+'.move')
+ }catch(_){}
+}
+function sendPending(){
+ const pending=wsPending;
+ clearTimeout(wsTimer);wsSentAt=Date.now();
+ if(!wsSend(pending)){wsConnect();return}
+ wsTimer=setTimeout(()=>{
+   if(wsPending!==pending||!net.awaiting)return;
+   recoveryUI(true);wsResuming=true;
+   const socket=ws;wsResume();
+   if(socket===ws)wsTimer=setTimeout(()=>{if(net.awaiting&&pending===wsPending)wsConnect()},4500)
+ },2500)
+}
 const originalEnd=onlineEnd;onlineEnd=function(){if(net.transport!=='ws')return originalEnd();busy=true;stopTurnClock();$('ovt').innerHTML=resultsHTML();$('ovb').textContent=net.player===0?'Новая сетевая игра':'Выйти в локальную игру';$('ovb').disabled=false;$('ovb').onclick=()=>net.player===0?wsSend({type:'restart',rev:net.rev}):leaveNet();$('ov').classList.add('show')};
 const originalEmote=sendEmote;sendEmote=function(id){if(net.transport!=='ws')return originalEmote(id);closeEmotes();wsSend({type:'emote',id})};
 const originalTransmit=transmit;transmit=function(m){return net.transport==='ws'?wsSend(m):originalTransmit(m)};
 const originalBroadcastProfiles=broadcastProfiles;broadcastProfiles=function(){if(net.transport==='ws')wsSend({type:'profile',name:savedNick(0)});else originalBroadcastProfiles()};
-restoreRoomSession=function(){let saved;try{saved=JSON.parse(sessionStorage.getItem(WS_KEY)||'null')}catch(_){}if(!saved)return false;setupRole('guest');net.transport='ws';wsSession=saved;wsConnect();return true};
+restoreRoomSession=function(){
+ let saved,entry;
+ try{saved=JSON.parse(sessionStorage.getItem(WS_KEY))}catch(_){}
+ if(!saved)return false;
+ try{entry=JSON.parse(sessionStorage.getItem(WS_KEY+'.move'))}catch(_){}
+ // setupRole normally clears the previous session. Keep it through repeated reloads.
+ setupRole('guest');net.transport='ws';wsSession=saved;
+ try{sessionStorage.setItem(WS_KEY,JSON.stringify(saved))}catch(_){}
+ if(entry?.token===saved.token&&entry.move?.type==='action')savePending(entry.move);
+ wsConnect();return true
+};
 const originalClock=updateTurnClock;updateTurnClock=function(){if(net.transport!=='ws')return originalClock();if(!G||!G.deadline){$('turn-clock').hidden=true;return;}const el=$('turn-clock'),left=Math.max(0,G.deadline-Date.now());el.hidden=false;setText(el,clockText(left));el.classList.toggle('urgent',left<=15000)};
 let wsProbe=0,wsSentAt=0,wsExpiredAt=0,wsTimer;
 function recoveryUI(show){
@@ -1630,7 +1661,7 @@ meEl.addEventListener('lostpointercapture',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&drag)clearExpiredDrag()});
 setInterval(checkSocket,500);
 setInterval(wsProbeRoom,6000);
-window.addEventListener('pageshow',e=>{if(e.persisted)wsResume()});window.addEventListener('online',wsResume);document.addEventListener('visibilitychange',()=>{if(!document.hidden)wsResume()});
+window.addEventListener('pageshow',e=>{if(e.persisted)wsResume()});window.addEventListener('online',()=>net.linkDown&&wsSession?wsConnect():wsResume());document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(wsSession&&net.linkDown)wsConnect();else wsResume()}});
 updateBotOptions();updateFXUI();if(fxMode==='full')initMeshes();restoreGyro(false);scheduleFrame();syncAppViewport();newGame();restoreRoomSession();queueViewportLayout();setInterval(()=>{if(!document.hidden)updateTurnClock()},250);document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateTurnClock();if(net.transport!=='ws'&&net.role==='guest'&&net.active){if(net.linkDown)recoverGuest();else if(net.dc?.readyState!=='open')peerUnavailable(0)}}});
 
 </script><script>if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('/sw.js').catch(console.warn)</script></body></html>

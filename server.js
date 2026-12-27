@@ -183,6 +183,10 @@ function attach(ws, r, i) {
     humans: r.humans,
   });
   if (r.game) {
+    if (r.pausedAt != null) {
+      r.game.state.deadline += Date.now() - r.pausedAt;
+      delete r.pausedAt;
+    }
     broadcast(r, { kind: "sync" });
     schedule(r);
   } else lobby(r);
@@ -337,7 +341,10 @@ wss.on("connection", (ws) => {
     if (r?.seats[ws.slot]?.ws === ws) {
       r.seats[ws.slot].ws = null;
       r.touched = Date.now();
-      if (!r.seats.some((p) => p?.ws?.readyState === 1)) clearTimeout(r.timer);
+      if (!r.seats.some((p) => p?.ws?.readyState === 1)) {
+        clearTimeout(r.timer);
+        if (r.game && r.game.won === null) r.pausedAt ??= Date.now();
+      }
       if (r.game) broadcast(r, { kind: "sync" });
       else lobby(r);
     }

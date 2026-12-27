@@ -69,21 +69,25 @@ const url = process.env.BASE_URL || "http://127.0.0.1:3196";
         rev,
         { timeout: 16000, polling: 50 },
       );
-    for (const p of pages)
-      await p.evaluate(() => {
-        window.previous = ws;
-        window.wins = 0;
-        window.sounds = 0;
-        const start = AudioBufferSourceNode.prototype.start;
-        AudioBufferSourceNode.prototype.start = function (...args) {
-          if (this.buffer?.duration === 2) window.sounds++;
-          return start.apply(this, args);
-        };
-        new MutationObserver((rs) => {
-          for (const r of rs)
-            for (const e of r.addedNodes) if (e.id === "victory") window.wins++;
-        }).observe(document.body, { childList: true });
-      });
+    const before = await a.evaluate(() => G.deadline - Date.now());
+    await Promise.all(
+      pages.map((p) =>
+        p.evaluate(() => {
+          ws.onclose = null;
+          ws.close();
+        }),
+      ),
+    );
+    await a.waitForTimeout(1700);
+    await Promise.all(pages.map((p) => p.evaluate(() => retrySession())));
+    await Promise.all(pages.map((p) => ready(p, 1)));
+    assert(
+      await a.evaluate(
+        (remaining) => G.deadline - Date.now() > remaining - 1000,
+        before,
+      ),
+    );
+    console.log("empty table clock paused");
     const play = (p) =>
       p.evaluate(() => {
         if (!canAct()) throw Error("locked");
@@ -99,18 +103,18 @@ const url = process.env.BASE_URL || "http://127.0.0.1:3196";
     await a.locator("#rejoin").waitFor();
     if (process.env.SHOTS) await a.screenshot({ path: "../rejoin.png" });
     await a.locator("#rejoin").click();
-    await ready(a, 1);
-    assert(await a.evaluate(() => ws !== previous && canAct()));
-    console.log("manual retry, unsent action");
-    await a.evaluate(() => {
+    await Promise.all(pages.map((p) => ready(p, 2)));
+    assert(await a.evaluate(() => ws !== previous && !wsPending));
+    console.log("manual retry delivers unsent move");
+    const sender = pages[await a.evaluate(() => G.turn)];
+    await sender.evaluate(() => {
       window.previous = ws;
       ws.onmessage = () => {};
     });
-    await play(a);
-    await ready(b, 2);
-    await ready(a, 2);
-    assert(await a.evaluate(() => ws !== previous));
-    console.log("automatic retry after lost acknowledgement");
+    await play(sender);
+    await Promise.all(pages.map((p) => ready(p, 3)));
+    assert(await sender.evaluate(() => ws !== previous));
+    console.log("lost ack, exactly one move");
     const actor = await a.evaluate(() => G.turn),
       other = pages[1 - actor];
     await other.evaluate(() => {
@@ -124,15 +128,15 @@ const url = process.env.BASE_URL || "http://127.0.0.1:3196";
       };
     });
     await play(pages[actor]);
-    await ready(pages[actor], 3);
-    await ready(other, 3);
+    await ready(pages[actor], 4);
+    await ready(other, 4);
     console.log("missed opponent move restored via heartbeat");
     await b.evaluate(() => {
       window.previous = ws;
     });
     await b.locator("#burger-toggle").click();
     await b.locator("#rejoin-menu").click();
-    await ready(b, 3);
+    await ready(b, 4);
     assert(await b.evaluate(() => ws !== previous));
     console.log("menu retry");
     await a.evaluate(() => {
@@ -148,11 +152,37 @@ const url = process.env.BASE_URL || "http://127.0.0.1:3196";
       };
     });
     await play(current);
-    await ready(current, 3);
-    assert(
-      await current.evaluate(() => ws !== previous && canAct() && !wsPending),
-    );
+    await Promise.all(pages.map((p) => ready(p, 5)));
+    assert(await current.evaluate(() => ws !== previous && !wsPending));
     console.log("send error recovered");
+    const reloadPlayer = pages[await a.evaluate(() => G.turn)];
+    const seat = await reloadPlayer.evaluate(() => net.player);
+    await drop(reloadPlayer);
+    await play(reloadPlayer);
+    await reloadPlayer.reload();
+    await Promise.all(pages.map((p) => ready(p, 6)));
+    assert.equal(await reloadPlayer.evaluate(() => net.player), seat);
+    assert(
+      await reloadPlayer.evaluate(
+        () => !sessionStorage.getItem(WS_KEY + ".move"),
+      ),
+    );
+    console.log("pending move restored after reload");
+    for (const p of pages)
+      await p.evaluate(() => {
+        window.previous = ws;
+        window.wins = 0;
+        window.sounds = 0;
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+          if (this.buffer?.duration === 2) window.sounds++;
+          return start.apply(this, args);
+        };
+        new MutationObserver((rs) => {
+          for (const r of rs)
+            for (const e of r.addedNodes) if (e.id === "victory") window.wins++;
+        }).observe(document.body, { childList: true });
+      });
     for (let step = 0; step < 1100; step++) {
       const [rev, turn, won] = await a.evaluate(() => [
         net.rev,
@@ -173,8 +203,9 @@ const url = process.env.BASE_URL || "http://127.0.0.1:3196";
       if (step === 30) {
         await drop(pages[turn]);
         await play(pages[turn]);
-        await ready(pages[turn], rev);
+        await Promise.all(pages.map((p) => ready(p, rev + 1)));
         console.log("midgame automatic reconnect");
+        continue;
       }
       await play(pages[turn]);
       await Promise.all(
