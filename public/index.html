@@ -1040,7 +1040,7 @@ function canPlay(c){
   if(c.v===10)return t.v<=10;
   return c.v>=t.v;
 }
-const getsExtraBurnTurn=(cards,emptyBefore)=>!!(emptyBefore&&(cards[0]?.j||cards[0]?.v===10));
+const getsExtraBurnTurn=(cards,emptyBefore)=>!!(emptyBefore&&(isChmyr(cards)||cards[0]?.j||cards[0]?.v===10));
 const isChmyr=cards=>cards.length===4&&cards.every(c=>c&&!c.j&&c.v===cards[0].v);
 const canGroup=cards=>!!cards[0]&&cards.every(c=>c&&c.v===cards[0].v)&&canPlay(cards[0]);
 function hasLegalReply(me){const zone=zn(me);return zone==='closed'?me.closed.length>0:me[zone].some(canPlay)}

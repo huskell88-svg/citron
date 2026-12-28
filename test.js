@@ -69,3 +69,18 @@ for (const zone of ["hand", "open"]) {
   }
 }
 console.log("30 rank-group regression cases passed");
+
+for (let v = 2; v <= 14; v++) {
+  for (const empty of [true, false]) {
+    const g = engine(3, 3);
+    const p = g.state.players[0];
+    p.hand = Array.from({ length: 4 }, (_, s) => ({ v, s }));
+    g.state.pile = empty ? [] : [{ v: v === 2 ? 14 : 2, s: 0 }];
+    const result = g.move(0, { kind: "play", z: "hand", idxs: [0, 1, 2, 3] });
+    assert(result.ok && result.event.burn);
+    assert.equal(result.event.extraTurn, empty);
+    assert.equal(g.state.turn, empty ? 0 : 1);
+    assert.equal(g.state.pile.length, 0);
+  }
+}
+console.log("26 empty and occupied table turn checks passed");

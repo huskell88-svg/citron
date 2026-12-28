@@ -13,7 +13,7 @@ function engine(players, humans, names = []) {
     return c.v >= t.v;
   }
   const getsExtraBurnTurn = (cards, emptyBefore) =>
-    !!(emptyBefore && (cards[0]?.j || cards[0]?.v === 10));
+    !!(emptyBefore && (isChmyr(cards) || cards[0]?.j || cards[0]?.v === 10));
   const isChmyr = (cards) =>
     cards.length === 4 && cards.every((c) => c && !c.j && c.v === cards[0].v);
   const canGroup = (cards) =>
