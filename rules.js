@@ -17,9 +17,9 @@ function engine(players, humans, names = []) {
   const isChmyr = (cards) =>
     cards.length === 4 && cards.every((c) => c && !c.j && c.v === cards[0].v);
   const canGroup = (cards) =>
-    (!!cards[0] &&
-      cards.every((c) => c && c.v === cards[0].v) &&
-      canPlay(cards[0]));
+    !!cards[0] &&
+    cards.every((c) => c && c.v === cards[0].v) &&
+    canPlay(cards[0]);
   function hasLegalReply(me) {
     const zone = zn(me);
     if (zone === "closed") return me.closed.length > 0;
@@ -199,7 +199,11 @@ function engine(players, humans, names = []) {
     G = {
       players: Array.from({ length: players }, (_, i) => ({
         bot: i >= humans,
-        name: names[i] || (i >= humans ? "Бот " + (i + 1) : "Игрок " + (i + 1)),
+        name:
+          names[i] ||
+          (i >= humans
+            ? ["Лео", "Мира", "Ника", "Оскар", "Тео"][i]
+            : "Игрок " + (i + 1)),
         hand: d.splice(0, 3).sort((a, b) => a.v - b.v),
         open: d.splice(0, 3),
         closed: d.splice(0, 3),

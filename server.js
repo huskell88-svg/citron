@@ -157,6 +157,63 @@ function lobby(r) {
     schedule(r);
   }
 }
+const botReplies = {
+  readyQ: ["readyYes", "inGame"],
+  howQ: ["fine", "great"],
+  cardsQ: ["secret", "mystery"],
+  againQ: ["againYes", "whyNot"],
+  hello: ["hello", "welcome", "luck"],
+  welcome: ["thanks", "hello", "luck"],
+  luck: ["thanks", "mutualLuck", "ready"],
+  super: ["thanks", "nice", "agree"],
+  oops: ["happens", "noWorries", "nextTime"],
+  nice: ["thanks", "lucky", "agree"],
+  thanks: ["noWorries", "welcomeBack"],
+  bye: ["bye", "seeYou"],
+};
+function botSpeech(r, choices, reply = false) {
+  if (
+    !r.game ||
+    r.game.won !== null ||
+    !choices?.length ||
+    r.humans === r.capacity
+  )
+    return;
+  if (!reply && (r.chatTimer || Date.now() - (r.lastChat || 0) < 6500)) return;
+  if (reply && r.chatTimer && r.replyPending) return;
+  const game = r.game,
+    state = game.state;
+  const bots = state.players.flatMap((p, i) =>
+    p.bot && !state.finished?.includes(i) ? [i] : [],
+  );
+  if (!bots.length) return;
+  const actor = bots.includes(state.turn)
+    ? state.turn
+    : (bots.find((i) => i !== r.lastSpeaker) ?? bots[0]);
+  clearTimeout(r.chatTimer);
+  r.replyPending = reply;
+  const delay = Math.max(
+    850 + Math.random() * 600,
+    (r.lastChat || 0) + 2400 - Date.now(),
+  );
+  r.chatTimer = setTimeout(() => {
+    r.chatTimer = null;
+    r.replyPending = false;
+    if (
+      !rooms.has(r.id) ||
+      r.game !== game ||
+      game.won !== null ||
+      game.state.finished?.includes(actor)
+    )
+      return;
+    const pool = choices.filter((id) => id !== r.lastLine);
+    const id = pool[Math.floor(Math.random() * pool.length)] || choices[0];
+    r.lastLine = id;
+    r.lastSpeaker = actor;
+    r.lastChat = Date.now();
+    for (const p of r.seats) send(p?.ws, { type: "emote", actor, id });
+  }, delay);
+}
 function schedule(r) {
   clearTimeout(r.timer);
   if (!r.game || r.game.won !== null) return;
@@ -194,6 +251,15 @@ function apply(r, i, a, rev, internal = false) {
   }
   r.rev++;
   broadcast(r, result.event);
+  const event = result.event;
+  if (i < r.humans) {
+    if (event.place) botSpeech(r, ["congrats", "wellPlayed"]);
+    else if (event.cards?.length === 4 && event.burn)
+      botSpeech(r, ["chmyrWow", "impressive"]);
+    else if (event.burn || event.cards?.length === 3)
+      botSpeech(r, ["nice", "wellPlayed", "impressive"]);
+  } else if (event.burn) botSpeech(r, ["super", "agree"]);
+
   schedule(r);
 }
 function attach(ws, r, i) {
@@ -338,6 +404,9 @@ wss.on("connection", (ws) => {
         r.game?.won !== null &&
         r.game
       ) {
+        clearTimeout(r.chatTimer);
+        r.chatTimer = null;
+        r.lastChat = 0;
         r.game.reset();
         r.seats.forEach((seat, j) => {
           r.game.state.players[j].name = seat.name || "Игрок " + (j + 1);
@@ -353,19 +422,12 @@ wss.on("connection", (ws) => {
         }
       } else if (
         m.type === "emote" &&
-        [
-          "hello",
-          "welcome",
-          "luck",
-          "super",
-          "oops",
-          "nice",
-          "thanks",
-          "bye",
-        ].includes(m.id)
+        typeof m.id === "string" &&
+        Object.hasOwn(botReplies, m.id)
       ) {
         if (Date.now() - (ws.lastEmote || 0) > 650) {
           ws.lastEmote = Date.now();
+          botSpeech(r, botReplies[m.id], true);
           r.seats.forEach((p) =>
             send(p?.ws, { type: "emote", id: m.id, actor: i }),
           );
