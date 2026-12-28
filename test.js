@@ -26,7 +26,10 @@ for (let n = 2; n <= 5; n++)
 console.log("120 complete simulated games passed (2–5 players)");
 for (const zone of ["hand", "open"]) {
   for (const [rank, n, top, allowed, burn] of [
-    [14, 4, 13, true, false],
+    [14, 4, 13, true, true],
+    [12, 4, 14, false, false],
+    [12, 4, 11, true, true],
+    [6, 4, 7, true, true],
     [8, 3, 6, true, false],
     [8, 3, 7, false, false],
     [7, 2, 7, true, false],
@@ -35,8 +38,8 @@ for (const zone of ["hand", "open"]) {
     [10, 1, 7, false, false],
     [10, 2, 7, false, false],
     [10, 3, 7, false, false],
-    [10, 4, 7, true, true],
-    [8, 4, 7, true, false],
+    [10, 4, 7, false, false],
+    [8, 4, 7, false, false],
     [10, 1, 8, true, true],
   ]) {
     const g = engine(3, 3),
@@ -65,4 +68,4 @@ for (const zone of ["hand", "open"]) {
     }
   }
 }
-console.log("24 rank-group regression cases passed");
+console.log("30 rank-group regression cases passed");

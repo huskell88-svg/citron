@@ -17,23 +17,13 @@ function engine(players, humans, names = []) {
   const isChmyr = (cards) =>
     cards.length === 4 && cards.every((c) => c && !c.j && c.v === cards[0].v);
   const canGroup = (cards) =>
-    isChmyr(cards) ||
     (!!cards[0] &&
       cards.every((c) => c && c.v === cards[0].v) &&
       canPlay(cards[0]));
   function hasLegalReply(me) {
     const zone = zn(me);
     if (zone === "closed") return me.closed.length > 0;
-    const ranks = new Map();
-    for (const c of me[zone]) {
-      if (canPlay(c)) return true;
-      if (!c.j) {
-        const n = (ranks.get(c.v) || 0) + 1;
-        if (n === 4) return true;
-        ranks.set(c.v, n);
-      }
-    }
-    return false;
+    return me[zone].some(canPlay);
   }
   function canTakePile(me) {
     return G.pile.length > 0 && !hasLegalReply(me);
@@ -127,7 +117,7 @@ function engine(players, humans, names = []) {
         const extra = getsExtraBurnTurn(cards, !G.pile.length);
         G.pile.push(...cards);
         refill(me);
-        const burn = cards[0].j || cards[0].v === 10;
+        const burn = isChmyr(cards) || cards[0].j || cards[0].v === 10;
         if (burn) {
           event.burn = true;
           event.burnPile = G.pile.slice(-6).map((c) => ({ ...c }));
@@ -170,7 +160,7 @@ function engine(players, humans, names = []) {
         cards = idxs.map((i) => me[zone][i]);
       if (!canGroup(cards)) continue;
       const c = cards[0],
-        burn = c.j || c.v === 10,
+        burn = isChmyr(cards) || c.j || c.v === 10,
         finishes =
           idxs.length === me[zone].length &&
           ((zone === "open" && !me.closed.length) ||
