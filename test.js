@@ -55,7 +55,7 @@ for (const zone of ["hand", "open"]) {
         idxs: Array.from({ length: k }, (_, i) => i),
       });
     const before = JSON.stringify(g.state);
-    for (let k = 1; k < n; k++) {
+    for (let k = 1; k < n && (n === 4 || !allowed); k++) {
       assert(!move(k).ok);
       assert.equal(JSON.stringify(g.state), before);
     }
@@ -84,3 +84,24 @@ for (let v = 2; v <= 14; v++) {
   }
 }
 console.log("26 empty and occupied table turn checks passed");
+
+for (const zone of ["hand", "open"])
+  for (const v of [5, 14])
+    for (const count of [2, 3])
+      for (let k = 1; k <= count; k++) {
+        const g = engine(3, 3),
+          p = g.state.players[0];
+        p.hand = [];
+        g.state.deck = [];
+        g.state.pile = [{ v: 4, s: 0 }];
+        p[zone] = Array.from({ length: count }, (_, s) => ({ v, s }));
+        const idxs = [2, 0, 1].filter((i) => i < count).slice(0, k);
+        const result = g.move(0, { kind: "play", z: zone, idxs });
+        assert(result.ok && !result.event.burn);
+        assert.deepEqual(
+          result.event.cards.map((c) => c.s),
+          idxs,
+        );
+        assert.equal(p[zone].length, count - k);
+      }
+console.log("20 partial and full pair/triple plays passed");

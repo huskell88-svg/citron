@@ -89,7 +89,8 @@ function engine(players, humans, names = []) {
       cards = ids.map((i) => me[zone][i]);
       if (
         !blind &&
-        cards.length !== me[zone].filter((c) => c.v === cards[0].v).length
+        cards.length < 4 &&
+        me[zone].filter((c) => c.v === cards[0].v).length === 4
       )
         return reject("Сыграйте все карты одного достоинства вместе");
       if (!blind && !canGroup(cards))
