@@ -105,3 +105,51 @@ for (const zone of ["hand", "open"])
         assert.equal(p[zone].length, count - k);
       }
 console.log("20 partial and full pair/triple plays passed");
+
+for (const groups of [
+  [2, 2],
+  [1, 3],
+  [3, 1],
+  [1, 1, 2],
+  [2, 1, 1],
+  [1, 2, 1],
+  [1, 1, 1, 1],
+]) {
+  const g = engine(groups.length, groups.length);
+  g.state.deck = [];
+  g.state.pile = [{ v: 4, s: 0 }];
+  let suit = 0;
+  groups.forEach((n, i) => {
+    g.state.players[i].hand = Array.from({ length: n }, () => ({
+      v: 12,
+      s: suit++,
+    }));
+    const r = g.move(i, {
+      kind: "play",
+      z: "hand",
+      idxs: Array.from({ length: n }, (_, k) => k),
+    });
+    assert(r.ok);
+    assert.equal(!!r.event.burn, suit === 4);
+    if (suit === 4) {
+      assert(r.event.chmyr);
+      assert.equal(r.event.extraTurn, false);
+      assert.equal(g.state.pile.length, 0);
+      assert.equal(g.state.turn, 0);
+    }
+  });
+}
+{
+  const g = engine(2, 2);
+  g.state.pile = [
+    { v: 11, s: 0 },
+    { v: 11, s: 1 },
+  ];
+  g.state.players[0].hand = [
+    { v: 12, s: 0 },
+    { v: 12, s: 1 },
+  ];
+  const r = g.move(0, { kind: "play", z: "hand", idxs: [0, 1] });
+  assert(r.ok && !r.event.burn && g.state.pile.length === 4);
+}
+console.log("7 shared four-of-a-kind cases and mixed pairs passed");

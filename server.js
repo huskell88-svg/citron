@@ -254,8 +254,7 @@ function apply(r, i, a, rev, internal = false) {
   const event = result.event;
   if (i < r.humans) {
     if (event.place) botSpeech(r, ["congrats", "wellPlayed"]);
-    else if (event.cards?.length === 4 && event.burn)
-      botSpeech(r, ["chmyrWow", "impressive"]);
+    else if (event.chmyr) botSpeech(r, ["chmyrWow", "impressive"]);
     else if (event.burn || event.cards?.length === 3)
       botSpeech(r, ["nice", "wellPlayed", "impressive"]);
   } else if (event.burn) botSpeech(r, ["super", "agree"]);

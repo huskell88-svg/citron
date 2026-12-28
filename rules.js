@@ -118,7 +118,8 @@ function engine(players, humans, names = []) {
         const extra = getsExtraBurnTurn(cards, !G.pile.length);
         G.pile.push(...cards);
         refill(me);
-        const burn = isChmyr(cards) || cards[0].j || cards[0].v === 10;
+        event.chmyr = isChmyr(G.pile.slice(-4));
+        const burn = event.chmyr || cards[0].j || cards[0].v === 10;
         if (burn) {
           event.burn = true;
           event.burnPile = G.pile.slice(-6).map((c) => ({ ...c }));
@@ -126,7 +127,7 @@ function engine(players, humans, names = []) {
           event.extraTurn = extra;
           if (!extra) G.turn = nextActive(player);
           G.msg =
-            "Стопка бита!" +
+            (event.chmyr ? "Чмырь! Стопка бита!" : "Стопка бита!") +
             (extra ? " Ходи ещё раз." : " Ход переходит следующему.");
         } else {
           G.turn = nextActive(player);
@@ -161,7 +162,10 @@ function engine(players, humans, names = []) {
         cards = idxs.map((i) => me[zone][i]);
       if (!canGroup(cards)) continue;
       const c = cards[0],
-        burn = isChmyr(cards) || c.j || c.v === 10,
+        burn =
+          isChmyr(G.pile.slice(-3).concat(cards).slice(-4)) ||
+          c.j ||
+          c.v === 10,
         finishes =
           idxs.length === me[zone].length &&
           ((zone === "open" && !me.closed.length) ||
