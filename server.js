@@ -89,7 +89,33 @@ const send = (ws, m) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m));
 };
 const err = (ws, message) => send(ws, { type: "error", message });
-const sleeveIds = ["fire", "ice", "orbit", "aurora", "eclipse"];
+const sleeveIds = [
+  "fire",
+  "ice",
+  "orbit",
+  "aurora",
+  "eclipse",
+  "comet",
+  "moon",
+  "rocket",
+  "galaxy",
+  "ufo",
+  "lotus",
+  "wings",
+  "leaf",
+  "bloom",
+  "peaks",
+  "gem",
+  "bolt",
+  "crown",
+  "eye",
+  "compass",
+  "wave",
+  "jelly",
+  "pearl",
+  "koi",
+  "anchor",
+];
 const sleeves = (r) => r.seats.map((p, i) => p?.sleeve || sleeveIds[i]);
 function state(r, i, event = { kind: "sync" }, message) {
   const g = r.game;

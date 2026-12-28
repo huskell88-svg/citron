@@ -47,7 +47,7 @@ const url = process.env.BASE_URL || "http://127.0.0.1:3197";
         if (!localStorage.getItem("cards.sleeve"))
           localStorage.setItem(
             "cards.sleeve",
-            ["ice", "orbit", "aurora", "eclipse", "fire"][i],
+            ["comet", "wings", "gem", "koi", "fire"][i],
           );
       }, i);
       await p.goto(url);
@@ -83,7 +83,7 @@ const url = process.env.BASE_URL || "http://127.0.0.1:3197";
           ids,
         );
     }
-    const ids = ["ice", "orbit", "aurora", "eclipse", "fire"];
+    const ids = ["comet", "wings", "gem", "koi", "fire"];
     await verify(ids);
     console.log("5 seats synced");
     await a.evaluate(() => {
@@ -92,8 +92,8 @@ const url = process.env.BASE_URL || "http://127.0.0.1:3197";
       setThemeMode("dark");
       openFX();
     });
-    await a.locator("[data-sleeve=fire]").tap();
-    ids[0] = "fire";
+    await a.locator("[data-sleeve=rocket]").tap();
+    ids[0] = "rocket";
     await verify(ids);
     assert(await a.evaluate(() => net.rev === 1 && G.sel[0] === 0));
     if (process.env.SHOTS) await a.screenshot({ path: "../settings18.png" });
@@ -111,8 +111,8 @@ const url = process.env.BASE_URL || "http://127.0.0.1:3197";
         () => document.querySelector(".sleeve g").getAnimations().length === 0,
       ),
     );
-    await b.locator("[data-sleeve=ice]").tap();
-    ids[1] = "ice";
+    await b.locator("[data-sleeve=lotus]").tap();
+    ids[1] = "lotus";
     await verify(ids);
     await a.evaluate(() => submitNetAction(chooseBotAction(net.player)));
     for (const p of pages) await p.waitForFunction(() => net.rev === 2);
