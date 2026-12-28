@@ -32,6 +32,12 @@ for (const zone of ["hand", "open"]) {
     [7, 2, 7, true, false],
     [5, 2, 7, true, false],
     [10, 4, 8, true, true],
+    [10, 1, 7, false, false],
+    [10, 2, 7, false, false],
+    [10, 3, 7, false, false],
+    [10, 4, 7, true, true],
+    [8, 4, 7, true, false],
+    [10, 1, 8, true, true],
   ]) {
     const g = engine(3, 3),
       p = g.state.players[0];
@@ -59,4 +65,4 @@ for (const zone of ["hand", "open"]) {
     }
   }
 }
-console.log("12 rank-group regression cases passed");
+console.log("24 rank-group regression cases passed");

@@ -8,8 +8,8 @@ function engine(players, humans, names = []) {
     if (c.j || c.v === 2) return true;
     const t = G.pile[G.pile.length - 1];
     if (!t) return true;
-    if (c.v === 10) return t.v <= 10;
     if (t.v === 7) return c.v <= 7;
+    if (c.v === 10) return t.v <= 10;
     return c.v >= t.v;
   }
   const getsExtraBurnTurn = (cards, emptyBefore) =>

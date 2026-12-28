@@ -704,7 +704,7 @@ body>#burger-toggle{position:fixed!important;top:max(8px,calc(var(--safe-top,env
 #game{--status-h:clamp(34px,calc(var(--play-height)*.05),36px);padding-inline:max(7px,env(safe-area-inset-left)) max(7px,env(safe-area-inset-right))}
 #burger-menu{max-height:calc(var(--app-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 60px);top:calc(env(safe-area-inset-top) + 48px)}
 #top.online .seat .tag,#me .self-label.online .self-name{font-weight:700;letter-spacing:0;opacity:1;border-radius:8px;min-width:0;padding-inline:3px}
-#top.online .tag::before,#me .online .self-name::before{content:attr(data-icon) ' ';font-size:12px}
+#top.online .tag::before,#me .online .self-name::before{content:attr(data-icon) " ";font-size:15px;line-height:1}
 #me .self-label.online{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
 #me .self-label.online .self-name{line-height:24px}
 
@@ -887,8 +887,8 @@ function canPlay(c){
   if(c.j||c.v===2)return true;
   const t=G.pile[G.pile.length-1];
   if(!t)return true;
-  if(c.v===10)return t.v<=10;
   if(t.v===7)return c.v<=7;
+  if(c.v===10)return t.v<=10;
   return c.v>=t.v;
 }
 const getsExtraBurnTurn=(cards,emptyBefore)=>!!(emptyBefore&&(cards[0]?.j||cards[0]?.v===10));
