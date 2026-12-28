@@ -89,10 +89,13 @@ const send = (ws, m) => {
   if (ws?.readyState === 1) ws.send(JSON.stringify(m));
 };
 const err = (ws, message) => send(ws, { type: "error", message });
+const sleeveIds = ["fire", "ice", "orbit", "aurora", "eclipse"];
+const sleeves = (r) => r.seats.map((p, i) => p?.sleeve || sleeveIds[i]);
 function state(r, i, event = { kind: "sync" }, message) {
   const g = r.game;
   send(r.seats[i]?.ws, {
     type: "state",
+    sleeves: sleeves(r),
     ack: r.seats[i].ack,
     rev: r.rev,
     state: g.view(i),
@@ -243,7 +246,11 @@ wss.on("connection", (ws) => {
             rev: 0,
             touched: Date.now(),
           };
-          r.seats[0] = { token: token(), name: name(m.name) };
+          r.seats[0] = {
+            token: token(),
+            name: name(m.name),
+            sleeve: sleeveIds.includes(m.sleeve) ? m.sleeve : null,
+          };
           rooms.set(id, r);
           attach(ws, r, 0);
         } else if (m.type === "join") {
@@ -252,12 +259,17 @@ wss.on("connection", (ws) => {
             return err(ws, "Комната не найдена или игра началась");
           const i = r.seats.indexOf(null);
           if (i < 0) return err(ws, "Комната заполнена");
-          r.seats[i] = { token: token(), name: name(m.name) };
+          r.seats[i] = {
+            token: token(),
+            name: name(m.name),
+            sleeve: sleeveIds.includes(m.sleeve) ? m.sleeve : null,
+          };
           attach(ws, r, i);
         } else if (m.type === "resume") {
           const r = rooms.get(norm(m.room)),
             i = r?.seats.findIndex((p) => p && p.token === m.token) ?? -1;
           if (i < 0) return err(ws, "Сессия истекла");
+          if (sleeveIds.includes(m.sleeve)) r.seats[i].sleeve = m.sleeve;
           attach(ws, r, i);
         }
         return;
@@ -266,6 +278,14 @@ wss.on("connection", (ws) => {
         i = ws.slot;
       if (r.seats[i]?.ws !== ws) return;
       r.touched = Date.now();
+      if (m.type === "sleeve") {
+        if (!sleeveIds.includes(m.sleeve) || r.seats[i].sleeve === m.sleeve)
+          return;
+        r.seats[i].sleeve = m.sleeve;
+        const update = { type: "sleeves", sleeves: sleeves(r) };
+        for (const p of r.seats) send(p?.ws, update);
+        return;
+      }
       if (m.type === "ping") return send(ws, { type: "pong", rev: r.rev });
       if (m.type === "action") {
         if (!r.game) return err(ws, "Игра не началась");
